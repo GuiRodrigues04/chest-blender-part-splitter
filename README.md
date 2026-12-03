@@ -1,5 +1,7 @@
 # Splitter 0.9.16
 
+**Versão mais recente:** 0.9.16. Esta versão melhora a escolha automática do corte por contorno e corrige o posicionamento dos encaixes manuais. Veja o [histórico de alterações](CHANGELOG.md).
+
 **Candidata para validação.** Consulte o [guia rápido PT/EN](docs/GUIA_RAPIDO_PT_EN.md) e o relatório de validação desta versão antes do lançamento comercial.
 
 Extensão para Blender para dividir modelos 3D em peças para impressão (FDM/SLA) com encaixes macho/fêmea (pinos cilíndricos e chaves cápsula), folgas físicas de montagem, pré-visualização montada/explodida, histórico de reversão e exportação das peças pelos recursos do Blender.

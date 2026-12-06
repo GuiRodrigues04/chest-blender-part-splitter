@@ -63,7 +63,7 @@ def create_bmesh_capsule(
         verts_grid.append(ring_verts)
 
     # 3. Equador (único quando cyl_h é desprezível, ou inferior + superior quando há corpo cilíndrico)
-    if cyl_h > max(1e-4, 0.01 * r):
+    if cyl_h > 0.01 * r:
         eq_bot = []
         for s in range(segments):
             theta = 2.0 * math.pi * s / segments
@@ -181,7 +181,8 @@ def create_primitive_cutter_mesh(
 
     elif primitive_type == 'CAPSULE':
         r = min(dx, dy) / 2.0
-        total_len = max(dz, 2.0 * r + 1e-4)
+        # Preserve a cylindrical middle even when the default bounds are cubic.
+        total_len = max(dz, 3.0 * r)
         create_bmesh_capsule(
             bm,
             radius=r,

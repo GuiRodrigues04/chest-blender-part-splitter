@@ -1,5 +1,6 @@
 # 0.9.16 — revisão do fluxo de contorno e encaixes — 2026-11-27
 
+- O cortador sólido Cápsula é criado com corpo cilíndrico e pontas arredondadas.
 - No modo Automático de Contorno de Arestas, uma peça rasa demais pela base ou uma folga incompatível com esse fechamento leva a uma tentativa com a profundidade configurada. Se a extração falhar e o corte pela base estiver válido, a extensão conserva o corte pela base.
 - Em Contorno de Arestas, escolha o tipo de corte depois de capturar o contorno ou as faces da peça.
 - Ao ativar encaixes, prepara a superfície de contato para exibir os contornos dos pinos e das folgas sem exigir uma prévia do corte. Quando há vários contatos em uma região inteira, a escolha continua explícita.

@@ -83,8 +83,7 @@ def analyze_target_mesh(obj: bpy.types.Object, scene: bpy.types.Scene) -> dict:
         tri_count = sum(len(f.verts) - 2 for f in bm.faces)
 
         # Cálculo de volume físico em mm³ (World Space)
-        vol_bu = abs(bm.calc_volume(signed=True))
-        vol_mm3 = vol_bu * (scale_to_mm ** 3)
+        vol_mm3 = abs(visible_signed_volume_mm3(bm, scale_to_mm))
 
         # Checagem de arestas não-manifold
         non_manifold_edges = sum(1 for e in bm.edges if not e.is_manifold)
@@ -135,6 +134,29 @@ def analyze_target_mesh(obj: bpy.types.Object, scene: bpy.types.Scene) -> dict:
         "is_non_uniform_scale": is_non_uniform_scale,
         "degenerate_faces": degenerate_faces,
     }
+
+
+def visible_signed_volume_mm3(bm, scale_to_mm):
+    """Use Blender's displayed diagonals for warped quads and n-gons.
+
+    BMesh.calc_volume uses a face fan that may represent a different surface.
+    Translate to the mesh before summing tetrahedra to limit cancellation.
+    """
+    import math
+    if not bm.verts:
+        return 0.0
+    # mathutils Vector operations round intermediate products to float32.
+    # Keep subtraction and the determinant in Python double precision.
+    x, y, z = next(iter(bm.verts)).co
+    points = {v: (v.co.x - x, v.co.y - y, v.co.z - z) for v in bm.verts}
+
+    def tetrahedron(triangle):
+        a, b, c = (points[loop.vert] for loop in triangle)
+        return (a[0] * (b[1]*c[2] - b[2]*c[1])
+                + a[1] * (b[2]*c[0] - b[0]*c[2])
+                + a[2] * (b[0]*c[1] - b[1]*c[0]))
+
+    return math.fsum(tetrahedron(t) for t in bm.calc_loop_triangles()) * scale_to_mm ** 3 / 6.0
 
 
 def stable_signed_volume_mm3(bm, scale_to_mm):

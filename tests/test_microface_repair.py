@@ -1,5 +1,6 @@
 """Preserve tiny valid facets, repair only sub-tolerance slivers in copies."""
 from pathlib import Path
+import os
 import sys,unittest
 import bpy,bmesh
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -13,7 +14,7 @@ class MicrofaceRepair(unittest.TestCase):
  def tearDownClass(cls):src.unregister()
  def setUp(self):bpy.ops.wm.read_factory_settings(use_empty=True)
  def load_qr(self):
-  filename=Path(r"C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_QR_Inclinada_Chest_Inteira.blend")
+  filename=Path(os.environ.get("SPLITTER_QR_FIXTURE", r"C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_QR_Inclinada_Chest_Inteira.blend"))
   if not filename.exists():self.skipTest('Private QR fixture missing')
   with bpy.data.libraries.load(str(filename)) as (a,b):b.objects=['Placa_QR_Inclinada_Chest_Inteira']
   obj=b.objects[0];bpy.context.scene.collection.objects.link(obj);obj.select_set(True);bpy.context.view_layer.objects.active=obj

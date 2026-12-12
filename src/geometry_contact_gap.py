@@ -91,6 +91,66 @@ def _offset_contact_vertices(mesh, amount_mm, scale):
         bm.free()
 
 
+def _trim_supporting_contact_plane(mesh, amount_mm, scale):
+    """Clip a shallow part when all of its contact lies on a supporting plane."""
+    from .diagnostic import validate_bmesh_mesh_geometry, visible_signed_volume_mm3
+    from .geometry_plane import cap_open_cut_boundaries, count_mesh_islands, plane_precision_tolerance
+    bm = bmesh.new()
+    try:
+        bm.from_mesh(mesh)
+        bm.normal_update()
+        marker = bm.faces.layers.int.get(CONTACT)
+        patch = bm.faces.layers.int.get(PATCH)
+        contacts = [f for f in bm.faces if marker and f[marker]]
+        if not contacts:
+            return False
+        reference = max(contacts, key=lambda f: f.calc_area())
+        normal = reference.normal.copy()
+        origin = reference.verts[0].co.copy()
+        material = reference.material_index
+        label = reference[patch] if patch else 0
+        tolerance = plane_precision_tolerance(bm, scale)
+        if any(f.normal.dot(normal) < .999999 or f.material_index != material
+               or (patch and f[patch] != label)
+               or any(abs((v.co-origin).dot(normal)) > tolerance for v in f.verts)
+               for f in contacts):
+            return False
+        depths = [(origin-v.co).dot(normal) for v in bm.verts]
+        if min(depths) < -tolerance:
+            return False
+        gap = amount_mm/scale
+        if max(depths) <= gap+tolerance:
+            raise LocalizedGeometryError('geometry.clearance_excessive')
+        before = abs(visible_signed_volume_mm3(bm, scale))
+        plane = origin-normal*gap
+        cut = bmesh.ops.bisect_plane(
+            bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=plane,
+            plane_no=normal, dist=tolerance, clear_outer=True, clear_inner=False)
+        retained = set(bm.faces)
+        edges = [e for e in cut['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
+        if not cap_open_cut_boundaries(bm, edges, plane, normal, tolerance):
+            return False
+        for face in bm.faces:
+            if face not in retained:
+                face[marker] = 1
+                face.material_index = material
+                if patch:
+                    face[patch] = label
+        bm.edges.index_update()
+        bm.faces.index_update()
+        report = validate_bmesh_mesh_geometry(bm, scale)
+        after = visible_signed_volume_mm3(bm, scale)
+        if (not report['is_valid'] or not report['is_manifold'] or not 0 < after < before
+                or count_mesh_islands(bm) != 1 or any(not v.is_manifold for v in bm.verts)
+                or any((v.co-plane).dot(normal) > tolerance for v in bm.verts)):
+            return False
+        bm.to_mesh(mesh)
+        mesh.update()
+        return True
+    finally:
+        bm.free()
+
+
 def shrink_contact(mesh, amount_mm, scale):
     """Try topology-preserving constraints, or a validated trim at tight rims."""
     if amount_mm<=0:return
@@ -98,6 +158,8 @@ def shrink_contact(mesh, amount_mm, scale):
         _offset_contact_vertices(mesh,amount_mm,scale)
         return
     except ValueError as direct_error:
+        if _trim_supporting_contact_plane(mesh,amount_mm,scale):
+            return
         # A pin seat can contain a thin transition whose topology must change.
         # Keep the input untouched until the independent trim also passes.
         candidate=mesh.copy()

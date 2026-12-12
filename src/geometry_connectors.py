@@ -729,18 +729,19 @@ def compute_connector_layout(
                 pts.append(p)
             return pts
 
+        # Check the ends as well as the center before accepting a grid.
+        grid_half_len = max(0., capsule_length_mm - diameter_mm) / (2.0 * unit_scale)
+        grid_yaw = math.atan2(major_axis.dot(v_axis), major_axis.dot(u_axis))
+
         def _is_4_cand_valid(pts: List[Vector]) -> bool:
             if not outer_polys:
                 return True
             for pos in pts:
                 up = (pos - plane_origin).dot(u_axis)
                 vp = (pos - plane_origin).dot(v_axis)
-                if not any(point_in_polygon_2d(up, vp, p) for p in outer_polys):
-                    return False
-                if any(point_in_polygon_2d(up, vp, hp) for hp in hole_polys):
-                    return False
-                d = min_distance_to_polygon_boundaries(up, vp, outer_polys, hole_polys)
-                if d < check_r - 1e-6:
+                if not validate_connector_footprint(
+                        up, vp, check_r, outer_polys, hole_polys, edge_margin_mm,
+                        connector_type, grid_half_len, grid_yaw)[0]:
                     return False
             return True
 
@@ -783,7 +784,9 @@ def compute_connector_layout(
         avail_outer_mm = (span_major_mm / 2.0) - max_dist_center_mm
         edge_limit_mm = max(diameter_mm, 2.0 * max(diameter_mm / 2.0, avail_outer_mm - (edge_margin_mm + clearance_per_side_mm)))
 
-    max_safe_lateral_mm = round(min(pitch_limit_mm, edge_limit_mm), 1)
+    # Rounding to nearest can push an end back through the safety margin.
+    limit = min(pitch_limit_mm, edge_limit_mm)
+    max_safe_lateral_mm = max(diameter_mm, math.floor(limit * 10 + 1e-6) / 10)
 
     adjusted_cap_len_mm = capsule_length_mm
     capsule_was_adjusted = False
@@ -799,6 +802,7 @@ def compute_connector_layout(
                 localized_format('audit.dynamic.1', v0=span_major_mm, v1=edge_margin_mm, v2=req_major_mm)
             )
 
+    capsule_axis = major_axis
     # The same exact footprint test is used in the editor and at generation.
     if outer_polys and distribution != 'MANUAL':
         check_r = (diameter_mm / 2.0 + clearance_per_side_mm + edge_margin_mm) / unit_scale
@@ -809,6 +813,24 @@ def compute_connector_layout(
             valid, reason = validate_connector_footprint(
                 *uv, check_r, outer_polys, hole_polys, edge_margin_mm,
                 connector_type, half_len, yaw)
+            if not valid and distribution == 'CENTER' and adjust_to_valid_area and connector_type == 'CAPSULE':
+                # A disk can fit a narrow sloped strip while the capsule ends
+                # cross its rim. Prefer sliding before aligning to a long edge.
+                edges = [(b[0]-a[0], b[1]-a[1]) for poly in outer_polys
+                         for a, b in zip(poly, poly[1:] + poly[:1])]
+                edges.sort(key=lambda d: math.hypot(*d), reverse=True)
+                angles = [yaw] + [math.atan2(dv, du) for du, dv in edges[:12]]
+                for angle in angles:
+                    for u, v, _ in valid_domain_points:
+                        if validate_connector_footprint(
+                                u, v, check_r, outer_polys, hole_polys, edge_margin_mm,
+                                connector_type, half_len, angle)[0]:
+                            positions[idx] = plane_origin + u_axis * u + v_axis * v
+                            capsule_axis = math.cos(angle)*u_axis + math.sin(angle)*v_axis
+                            valid = True
+                            break
+                    if valid:
+                        break
             if not valid:
                 raise ConnectorValidationError(localized_format('audit.dynamic.2', v0=idx + 1, v1=reason))
 
@@ -825,7 +847,7 @@ def compute_connector_layout(
                 yaw_rad = math.radians(manual_specs[idx].get("yaw_deg", 0.0))
                 cap_dir = (math.cos(yaw_rad) * u_axis + math.sin(yaw_rad) * v_axis).normalized()
             else:
-                cap_dir = major_axis
+                cap_dir = capsule_axis
             loc_y = (cap_dir - norm_z * cap_dir.dot(norm_z)).normalized()
             loc_x = loc_y.cross(norm_z).normalized()
             rot_mat = Matrix((loc_x, loc_y, norm_z)).transposed()

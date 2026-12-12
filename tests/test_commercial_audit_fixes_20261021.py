@@ -1,6 +1,6 @@
 """Regressions found by the all-plate commercial audit."""
 from pathlib import Path
-import sys,unittest
+import os,sys,unittest
 from unittest.mock import patch
 import bpy,bmesh
 from mathutils import Vector
@@ -16,7 +16,7 @@ class CommercialAuditFixes(unittest.TestCase):
  def tearDownClass(cls):src.unregister()
  def setUp(self):bpy.ops.wm.read_factory_settings(use_empty=True)
  def chest(self):
-  path=Path(r'C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_Chest_Inteira.blend')
+  path=Path(os.environ.get('SPLITTER_CHEST_MATERIAL_FIXTURE', r'C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_Chest_Inteira.blend'))
   if not path.exists():self.skipTest('Private Chest fixture unavailable')
   with bpy.data.libraries.load(str(path)) as (a,b):b.objects=['Placa_Chest_Inteira']
   obj=b.objects[0];bpy.context.scene.collection.objects.link(obj);obj.select_set(True);bpy.context.view_layer.objects.active=obj

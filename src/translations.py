@@ -3477,6 +3477,17 @@ _ERROR_LOCALE_PAIRS = [('A extração com profundidade gerou malha não-manifold
  ('Vetor normal do plano inválido (comprimento nulo).', 'Invalid plane normal (zero length).'),
  ('Gere uma prévia sem pinos e escolha o novo contato.',
   'Generate a preview without pins and choose the new contact.')]
+_ERROR_LOCALE_PAIRS.extend([
+    ('A grade atravessa a superfície de origem', 'Grid crosses the source surface'),
+    ('As triangulações dos quadriláteros opostos não coincidem', 'Opposite quad tessellations do not coincide'),
+    ('Sugerir dimensões', 'Suggest dimensions'),
+    ('Sugere dimensões de encaixe pelo contato e pela profundidade disponível', 'Suggest connector dimensions from contact area and available depth'),
+    ('Mais opções', 'More options'),
+    ('Usar folga geral', 'Use shared clearance'),
+    ('Usa a folga entre peças também no fundo e nos pinos', 'Apply part clearance to the bottom and connectors as well'),
+    ('Permite atravessar o modelo se a profundidade alcançar a face oposta. Nesse modo, a folga de fundo não é aplicada.', 'Allows the cut to pass through when the depth reaches the opposite face. Bottom clearance is disabled in this mode.'),
+    ('Prepare o corte para calcular as dimensões dos pinos.', 'Prepare the cut to calculate connector dimensions.'),
+])
 for _pt, _en in _ERROR_LOCALE_PAIRS:
     TRANSLATIONS_DICT["pt_BR"].update({("*", _pt): _pt, ("*", _en): _pt})
     TRANSLATIONS_DICT["en_US"].update({("*", _pt): _en, ("*", _en): _en})
@@ -3604,6 +3615,9 @@ _DYNAMIC_AUDIT_MESSAGES = [('audit.dynamic.0',
  ('audit.dynamic.35', "Falha ao exportar OBJ '{v0}': {v1}", "Failed to export OBJ '{v0}': {v1}"),
  ('audit.dynamic.36', "Falha ao exportar STL '{v0}': {v1}", "Failed to export STL '{v0}': {v1}"),
  ('audit.dynamic.37', "Falha ao exportar STL '{v0}'", "Failed to export STL '{v0}'")]
+_DYNAMIC_AUDIT_MESSAGES.append(('geometry.incomplete_uv',
+    'A camada UV {layer!r} tem dados incompletos nos cantos das faces.',
+    'UV layer {layer!r} has incomplete corner data.'))
 for _key, _pt, _en in _DYNAMIC_AUDIT_MESSAGES:
     MESSAGES["pt_BR"][_key] = _pt
     MESSAGES["en_US"][_key] = _en
@@ -3640,6 +3654,3 @@ for _topic in HELP_TOPICS.values():
                                  if isinstance(_value, list) else _portuguese_terms(_value))
 TRANSLATIONS_DICT['pt_BR'][('*', 'Interface and messages in English')] = 'Interface e mensagens em inglês'
 TRANSLATIONS_DICT['pt_BR'][('*', 'English (US)')] = 'Inglês (EUA)'
-TRANSLATIONS_DICT['en_US'][('*', 'Sugerir dimensões')] = 'Suggest dimensions'
-TRANSLATIONS_DICT['en_US'][('*', 'Sugere dimensões de encaixe pelo contato e pela profundidade disponível')] = 'Suggest connector dimensions from contact area and available depth'
-TRANSLATIONS_DICT['pt_BR'][('*', 'Suggest dimensions')] = 'Sugerir dimensões'

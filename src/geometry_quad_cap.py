@@ -198,8 +198,9 @@ def finish_cut_mesh(mesh, source_tree, unit_scale, use_contact_marks=True):
             return (face.material_index, face.smooth, tuple(face[layer] for layer in layers))
         remaining = set(selected)
         groups = []
-        while remaining:
-            seed = min(remaining, key=lambda f:f.index)
+        for seed in sorted(selected, key=lambda f: f.index):
+            if seed not in remaining:
+                continue
             group = {seed}; remaining.remove(seed); stack = [seed]
             origin = seed.verts[0].co.copy(); normal = seed.normal.copy(); data = attributes(seed)
             while stack:
@@ -221,7 +222,7 @@ def finish_cut_mesh(mesh, source_tree, unit_scale, use_contact_marks=True):
                 loops = _order_boundary_loops(list(edges))
             except ValueError:
                 continue
-            if len(loops)!=1:
+            if not loops or len(loops) != 1:
                 continue  # Preserve holes and disconnected boundaries.
             loop = loops[0]
             coords = [v.co.copy() for v in loop]
@@ -259,13 +260,18 @@ def finish_cut_mesh(mesh, source_tree, unit_scale, use_contact_marks=True):
             result = bmesh.ops.triangulate(bm,faces=ngons)
             current = [f for f in current if f.is_valid]+list(result['faces'])
         bm.normal_update()
-        if (any(not e.is_manifold for e in bm.edges)
-                or abs(bm.calc_volume()-before_volume)>max(abs(before_volume)*1e-6,1e-5/unit_scale**3)):
-            return dict(quads_created=0,fallback=True,patches=len(groups))
         stats = dict(quads_created=quad_count,fallback=any(len(f.verts)!=4 for f in current),patches=len(groups))
         if not quad_count and not ngons:
+            if any(not e.is_manifold for e in bm.edges):
+                return dict(quads_created=0,fallback=True,patches=len(groups))
             return stats
+        from .diagnostic import validate_bmesh_mesh_geometry
+        bm.edges.index_update()
         bm.faces.index_update()
+        geometry = validate_bmesh_mesh_geometry(bm, unit_scale)
+        if (not geometry['is_valid'] or not geometry['is_manifold']
+                or abs(bm.calc_volume()-before_volume)>max(abs(before_volume)*1e-6,1e-5/unit_scale**3)):
+            return dict(quads_created=0,fallback=True,patches=len(groups))
         if not _same_cut_surface(mesh,bm,original_selected,{f.index for f in current if f.is_valid},unit_scale):
             return dict(quads_created=0,fallback=True,patches=len(groups))
         bm.to_mesh(mesh);mesh.update()

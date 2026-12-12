@@ -69,6 +69,29 @@ class ConnectorDomainSizing(unittest.TestCase):
                 finally:
                     for part in result:part.free()
 
+    def test_center_capsule_follows_narrow_strip_only_when_adjustment_enabled(self):
+        # A 3.2 mm strip can hold the 3.04 mm protected width only along its slope.
+        tangent = Vector((4, 1, 0)).normalized()
+        normal = Vector((0, 0, 1))
+        across = normal.cross(tangent)
+        corners = [tangent*x + across*y for x,y in
+                   ((-25,-1.6),(25,-1.6),(25,1.6),(-25,1.6))]
+        from src.geometry_contract import CutInterface
+        interface = CutInterface(origin_world=Vector(), normal_a_to_b_world=normal,
+            axis_u_world=Vector((1,0,0)), axis_v_world=Vector((0,1,0)),
+            outer_contours_uv=[[tuple(p.xy) for p in corners]], hole_contours_uv=[])
+        def layout(adjust):
+            return compute_connector_layout(None, Matrix.Identity(4), Vector(), normal,
+                'CENTER', .4, 1., 2., .12, interface=interface, connector_type='CAPSULE',
+                capsule_length_mm=3.4, adjust_to_valid_area=adjust)
+        with self.assertRaises(ConnectorValidationError):
+            layout(False)
+        result = layout(True)
+        axis = result['pin_rotations'][0].to_matrix().col[1]
+        self.assertGreater(abs(axis.dot(tangent)), .9999)
+        self.assertAlmostEqual(result['adjusted_capsule_length_mm'], 3.4)
+        self.assertLessEqual(abs(result['positions'][0].dot(across)) + 1.52, 1.60001)
+
     def test_suggestion_checks_real_receiver_and_preserves_custom_values(self):
         self.assertTrue(defaults_untouched(self.s))
         prepared = prepare_split_candidates(bpy.context, include_solids=True)

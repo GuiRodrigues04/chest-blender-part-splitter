@@ -17,6 +17,7 @@ addon.register()
 gp = importlib.import_module(ROOT.name + '.src.geometry_plane')
 gc = importlib.import_module(ROOT.name + '.src.geometry_contract')
 cs = importlib.import_module(ROOT.name + '.src.connector_surface')
+connectors = importlib.import_module(ROOT.name + '.src.geometry_connectors')
 diag = importlib.import_module(ROOT.name + '.src.diagnostic')
 
 
@@ -198,9 +199,9 @@ class PlaneContactContours(unittest.TestCase):
                                   for loop in p.interface.outer_contours_uv for uv in loop]
                         self.assertLessEqual(max(abs(w.y) for w in points)*1000, 3.001)
                         s.connector_distribution = 'GRID_4'
-                        with self.assertRaises(Exception) as failure:
+                        with self.assertRaises(connectors.ConnectorValidationError) as failure:
                             cs.prepared_connector_layout(p, s, s.target_object)
-                        self.assertIn('GRID_4', str(failure.exception))
+                        self.assertRegex(str(failure.exception), r'GRID_4|4-pin grid')
                         s.connector_distribution = 'MANUAL'
                         s.manual_connectors.clear()
                         for x,y in ((-40,0),(0,0),(40,0),(40,15)):

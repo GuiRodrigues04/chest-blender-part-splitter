@@ -67,7 +67,7 @@ class TestLoopCutPlateBoneAndDefaults(unittest.TestCase):
         """Reproduce the 21-vertex planar loop cut on Placa_Osso_Chest_Inteira.blend.
         Ensures both Part A and Part B are closed solids (manifold) with 0 open edges.
         """
-        blend_path = Path(r"C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_Osso_Chest_Inteira.blend")
+        blend_path = Path(os.environ.get("BONE_BLEND", r"C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_Osso_Chest_Inteira.blend"))
         if not blend_path.is_file():
             self.skipTest(f"Placa_Osso_Chest_Inteira.blend not found at {blend_path}")
 
@@ -138,6 +138,12 @@ class TestLoopCutPlateBoneAndDefaults(unittest.TestCase):
                 loops.append(comp)
 
         loop_v_indices = [2130, 2128, 2135, 2131, 2132, 2133, 2134, 2138, 2139, 2004, 2003, 2005, 2006, 2007, 2008, 2012, 2013, 2014, 2015, 3466, 2011]
+        # A GLB reimport can renumber vertices. Keep the historical
+        # indices unless the fixture explicitly supplies its ordered ring.
+        if os.environ.get("SPLITTER_BONE_RING"):
+            loop_v_indices = list(map(int, os.environ["SPLITTER_BONE_RING"].split(",")))
+        self.assertEqual(len(set(loop_v_indices)), 21)
+        self.assertEqual(len(loop_v_indices), 21)
         settings.loop_is_captured = True
         settings.loop_seed_face_index = 1414
         settings.loop_vertex_indices = ','.join(str(i) for i in loop_v_indices)
@@ -185,8 +191,8 @@ class TestLoopCutPlateBoneAndDefaults(unittest.TestCase):
         res_commit = bpy.ops.chest.splitter_commit_parts()
         self.assertEqual(res_commit, {'FINISHED'}, "Commit parts failed")
 
-        final_a = bpy.data.objects.get(f"{target_obj.name}__A")
-        final_b = bpy.data.objects.get(f"{target_obj.name}__B")
+        final_a = bpy.data.objects.get(settings.last_committed_part_a)
+        final_b = bpy.data.objects.get(settings.last_committed_part_b)
         self.assertIsNotNone(final_a, "Final Part A not generated")
         self.assertIsNotNone(final_b, "Final Part B not generated")
 

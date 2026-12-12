@@ -720,7 +720,8 @@ class Regressions(unittest.TestCase):
         s.target_object = t
         self.assertEqual(bpy.ops.chest.splitter_generate_preview(), {"FINISHED"})
         self.assertEqual(bpy.ops.chest.splitter_commit_parts(), {"FINISHED"})
-        self.assertEqual(s.target_object.name, "body__B")
+        self.assertEqual(s.target_object.name, s.last_committed_part_b)
+        self.assertEqual(s.target_object.get("chest_splitter_part"), "B")
         self.assertEqual(s.session_status, "CONFIGURED")
         self.assertEqual(bpy.ops.chest.splitter_revert_cut(), {"FINISHED"})
         self.assertTrue(state.object_in_scene(t, bpy.context.scene))
@@ -733,12 +734,13 @@ class Regressions(unittest.TestCase):
         s.commit_next_target = 'EXTRACTED'
         self.assertEqual(bpy.ops.chest.splitter_generate_preview(), {"FINISHED"})
         self.assertEqual(bpy.ops.chest.splitter_commit_parts(), {"FINISHED"})
-        self.assertEqual(s.target_object.name, "part_model__A")
-        self.assertEqual(s.last_committed_part_a, "part_model__A")
-        self.assertEqual(s.last_committed_part_b, "part_model__B")
+        self.assertEqual(s.target_object.name, s.last_committed_part_a)
+        self.assertEqual(s.target_object.get("chest_splitter_part"), "A")
+        body = bpy.data.objects[s.last_committed_part_b]
+        self.assertEqual(body.get("chest_splitter_part"), "B")
         # Quick switch back to Part B
-        self.assertEqual(bpy.ops.chest.splitter_set_target(object_name="part_model__B"), {"FINISHED"})
-        self.assertEqual(s.target_object.name, "part_model__B")
+        self.assertEqual(bpy.ops.chest.splitter_set_target(object_name=body.name), {"FINISHED"})
+        self.assertEqual(s.target_object, body)
 
     def test_failure_preserves_previous_preview(self):
         self.solid()
@@ -978,17 +980,17 @@ class Regressions(unittest.TestCase):
         curr_view_dir = -(r3d.view_rotation.to_matrix().col[2])
         self.assertGreater(curr_view_dir.dot(Vector((0, 0, 1))), 0.99)
 
-        # Segundo clique/chamada estando já alinhado: deve alternar (toggle 180°) para o topo
+        # Repetir o alinhamento mantém o lado atual
         success = ce.align_viewport_to_cut_surface(area, prep)
         self.assertTrue(success)
         curr_view_dir = -(r3d.view_rotation.to_matrix().col[2])
-        self.assertGreater(curr_view_dir.dot(Vector((0, 0, -1))), 0.99)
+        self.assertGreater(curr_view_dir.dot(Vector((0, 0, 1))), 0.99)
 
-        # Inversão explícita com flip=True: deve retornar para olhar de baixo
+        # Apenas a inversão explícita troca de lado
         success = ce.align_viewport_to_cut_surface(area, prep, flip=True)
         self.assertTrue(success)
         curr_view_dir = -(r3d.view_rotation.to_matrix().col[2])
-        self.assertGreater(curr_view_dir.dot(Vector((0, 0, 1))), 0.99)
+        self.assertGreater(curr_view_dir.dot(Vector((0, 0, -1))), 0.99)
 
         # Verificação de rotação para superfícies angulares e horizontais (zero roll, horizonte nivelado)
         for test_norm in [Vector((0, 1, 0)), Vector((1, 0, 0)), Vector((1, 1, 0.5)).normalized()]:

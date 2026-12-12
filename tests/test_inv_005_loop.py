@@ -78,7 +78,8 @@ class TestINV005LoopAcceptance(unittest.TestCase):
             bm_b.free()
         except ValueError as ex:
             # Recusa precoce explicativa é aceite válido para INV-005
-            self.assertIn("fechar", str(ex).lower())
+            self.assertEqual(ex.payload["__splitter_message__"], "geometry.loop_closure_collapsed")
+            self.assertEqual(ex.payload["params"]["part"], "B")
 
     def test_b02_simple_non_planar_shared_cap(self):
         """B02: Loop não-planar simples suportado gera tampa idêntica compartilhada para A e B."""

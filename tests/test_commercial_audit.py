@@ -376,8 +376,12 @@ class TestCommercialAudit(unittest.TestCase):
                 vol_a = res_ext.split_result.part_a_metrics["volume_mm3"]
                 vol_b = res_ext.split_result.part_b_metrics["volume_mm3"]
                 self.assertAlmostEqual(vol_a + vol_b, total_vol, delta=total_vol * 1e-4)
-                expected_step_vol = (6 * step) * (2 * step) * 10.0
-                self.assertAlmostEqual(vol_b - vol_a, 2.0 * expected_step_vol, delta=50.0)
+                # Depth is measured from the innermost point of the boundary.
+                region = gl.analyze_loop_region(obj, indices, seed_face_idx, bpy.context.scene)
+                inward = region['inward_dir_world']
+                support = max(p.dot(inward) for p in region['coords_world'])
+                bottom = max((obj.matrix_world @ v.co).dot(inward) for v in res_ext.bm_a.verts)
+                self.assertAlmostEqual(bottom - support, 10.0, delta=0.01)
             finally:
                 res_ext.bm_a.free()
                 res_ext.bm_b.free()

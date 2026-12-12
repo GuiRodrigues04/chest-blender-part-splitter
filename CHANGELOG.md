@@ -1,3 +1,11 @@
+# 0.9.17 — cortes, volume e encaixes — 2026-12-12
+
+- Plano e Plano Limitado preservam a triangulação visível do Blender ao cortar faces empenadas. O diagnóstico calcula o volume com a mesma superfície.
+- A área comum do corte usa a cobertura dos triângulos para distinguir ilhas e furos. O acabamento mantém a tampa válida quando a reconstrução por quadriláteros encontra uma borda ambígua ou cria faces degeneradas.
+- O corte pela base e a região inteira aceitam folgas viáveis em relevos rasos afunilados. O corte por profundidade tenta novamente quando a borda inclinada coincide com o prisma.
+- Com Ajustar para Área Válida ativado, uma cápsula central pode acompanhar a inclinação de uma borda estreita. O ajuste respeita a margem do encaixe e mantém a orientação manual.
+- Revisão das mensagens em português e inglês e da ordenação das faces em modelos densos.
+
 # 0.9.16 — revisão do fluxo de contorno e encaixes — 2026-11-27
 
 - O cortador sólido Cápsula é criado com corpo cilíndrico e pontas arredondadas.

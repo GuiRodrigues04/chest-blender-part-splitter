@@ -2734,13 +2734,20 @@ def _raise_for_empty_loop_boolean_result(bm_a, bm_b, scale_to_mm):
             )
 
 
+class _NonManifoldPrism(LoopBooleanError):
+    """Boolean operands share a rim and left an open intersection."""
+
+
 def slice_mesh_by_loop_extrude(*args, **kwargs):
     try:
         return _slice_mesh_by_loop_extrude(*args, **kwargs)
     except LoopBooleanError:
         solvers = [item.identifier for item in bpy.types.BooleanModifier.bl_rna.properties['solver'].enum_items]
         if 'MANIFOLD' in solvers and kwargs.get('_solver', 'EXACT') != 'MANIFOLD':
-            return _slice_mesh_by_loop_extrude(*args, **kwargs, _solver='MANIFOLD')
+            try:
+                return _slice_mesh_by_loop_extrude(*args, **dict(kwargs, _solver='MANIFOLD'))
+            except _NonManifoldPrism:
+                return _slice_mesh_by_loop_extrude(*args, **dict(kwargs, _solver='EXACT', _separate_rim=True))
         raise
 
 
@@ -2756,6 +2763,7 @@ def _slice_mesh_by_loop_extrude(
     part_clearance_apply_to: str = 'PART',
     part_clearance_bottom_mm: Optional[float] = None,
     _solver: str = 'EXACT',
+    _separate_rim: bool = False,
 ) -> LoopSliceResult:
     """Corta o modelo extraindo o volume delimitado pelo contorno até a profundidade especificada.
 
@@ -2811,7 +2819,10 @@ def _slice_mesh_by_loop_extrude(
             )
         except LocalizedGeometryError as error:
             from .localized_errors import MESSAGE_MARKER
-            if error.payload.get(MESSAGE_MARKER) != 'geometry.closing_intersection':
+            # The swept band can hit the exterior on a tilted boundary.
+            # Retry with the exact prism, keeping both requested clearances.
+            if error.payload.get(MESSAGE_MARKER) not in (
+                    'geometry.closing_intersection', 'geometry.clearance_unresolved'):
                 raise
         except ValueError:
             pass
@@ -2902,6 +2913,11 @@ def _slice_mesh_by_loop_extrude(
             projected_analysis = dict(analysis, coords_world=coords_world)
             if _selected_region_overhangs_footprint(obj, projected_analysis, scale_to_mm):
                 raise LocalizedGeometryError('geometry.depth_region_overhang')
+        if _separate_rim:
+            # Both solvers failed at the common rim. Move both profiles
+            # outward by 0.2 micrometres, retaining lateral and bottom gaps.
+            lat_off_a -= .0002 / scale_to_mm
+            lat_off_b -= .0002 / scale_to_mm
         prism_obj = create_loop_prism_cutter(
             coords_world=coords_world,
             inward_dir=inward_dir,
@@ -3031,7 +3047,7 @@ def _slice_mesh_by_loop_extrude(
         if any(not e.is_manifold for e in bm_a.edges) or any(not e.is_manifold for e in bm_b.edges):
             bm_a.free()
             bm_b.free()
-            raise LoopBooleanError("A extração com profundidade gerou malha não-manifold.")
+            raise _NonManifoldPrism("A extração com profundidade gerou malha não-manifold.")
 
         bmesh.ops.recalc_face_normals(bm_a, faces=bm_a.faces[:])
         bmesh.ops.recalc_face_normals(bm_b, faces=bm_b.faces[:])

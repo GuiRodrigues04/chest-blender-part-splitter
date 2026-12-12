@@ -210,9 +210,8 @@ def evaluate_bmesh_metrics(bm: bmesh.types.BMesh, unit_scale: float = 1000.0) ->
     dims_bu = (max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))
     dims_mm = (dims_bu[0] * unit_scale, dims_bu[1] * unit_scale, dims_bu[2] * unit_scale)
 
-    # Volume (bu³ -> mm³)
-    vol_bu = bm.calc_volume()
-    vol_mm3 = abs(vol_bu) * (unit_scale ** 3)
+    from .diagnostic import visible_signed_volume_mm3
+    vol_mm3 = abs(visible_signed_volume_mm3(bm, unit_scale))
 
     # Manifold
     non_manifold_edges = [e for e in bm.edges if not e.is_manifold]
@@ -297,6 +296,49 @@ def plane_precision_tolerance(bm, unit_scale):
     return max(0.0001 / unit_scale, magnitude * 2e-7)
 
 
+def triangulate_warped_section_faces(bm, source_mesh, origin, normal, tolerance):
+    """Preserve Blender's visible diagonals before clipping warped polygons."""
+    bm.faces.ensure_lookup_table()
+    selected = {}
+    for face in bm.faces:
+        if len(face.verts) <= 3:
+            continue
+        points = [v.co for v in face.verts]
+        distances = [(point - origin).dot(normal) for point in points]
+        if min(distances) > tolerance or max(distances) < -tolerance:
+            continue
+        if all(abs((point - points[0]).dot(face.normal)) <= tolerance for point in points):
+            continue
+        selected[face.index] = (face, {v.index: v for v in face.verts}, {})
+    if not selected:
+        return
+
+    source_mesh.calc_loop_triangles()
+    for triangle in source_mesh.loop_triangles:
+        data = selected.get(triangle.polygon_index)
+        if data is None:
+            continue
+        face, verts, diagonals = data
+        cyclic = tuple(triangle.vertices)
+        for start, end in zip(cyclic, cyclic[1:] + cyclic[:1]):
+            key = (min(start, end), max(start, end))
+            if key not in diagonals:
+                diagonals[key] = bm.edges.get((verts[start], verts[end])) not in face.edges
+
+    # Native face splits copy corner data (including UV seams) and face attributes.
+    for face, verts, diagonals in selected.values():
+        pending = [face]
+        for (start, end), internal in diagonals.items():
+            if not internal:
+                continue
+            a, b = verts[start], verts[end]
+            polygon = next(f for f in pending if a in f.verts and b in f.verts)
+            other, _ = bmesh.utils.face_split(polygon, a, b)
+            pending.remove(polygon)
+            pending.extend(f for f in (polygon, other) if len(f.verts) > 3)
+    bm.normal_update()
+
+
 def final_planar_contact_loops(bm, plane_origin, plane_normal, unit_scale):
     """Read ordered contact boundaries from the final, repaired mesh.
 
@@ -317,6 +359,9 @@ def final_planar_contact_loops(bm, plane_origin, plane_normal, unit_scale):
                  if sum(f in contact_faces for f in e.link_faces) == 1]
     from collections import Counter
     degrees = Counter(v for e in perimeter for v in e.verts)
+    if not perimeter and not contact_faces and all(e.is_manifold for e in bm.edges):
+        # The plane can separate existing disconnected bodies without making a cap.
+        return []
     if not perimeter or any(degree != 2 for degree in degrees.values()):
         raise PlaneSliceError(
             "Não foi possível reconstruir um contorno fechado da superfície do corte."
@@ -332,12 +377,14 @@ def final_planar_contact_loops(bm, plane_origin, plane_normal, unit_scale):
 def common_planar_interface(loops_a, loops_b, origin, normal, unit_scale, include_triangles=False):
     """Intersect both retained cap footprints, including islands and holes.
 
-    CDT constrains every boundary; triangle interiors determine membership.
+    CDT constrains every boundary and records which input footprints cover each triangle.
     Work in millimetres to keep the merge tolerance independent of scene units.
     The resulting domain belongs to both parts, regardless of male side.
     """
     from mathutils.geometry import delaunay_2d_cdt
     from .geometry_contract import build_cut_interface
+    if not loops_a or not loops_b:
+        return build_cut_interface(origin, normal, [], unit_scale=unit_scale)
     frame = build_cut_interface(origin, normal, [],
         boundary_loops_world=loops_a, unit_scale=unit_scale)
     coords, faces, lookup = [], [], {}
@@ -368,20 +415,14 @@ def common_planar_interface(loops_a, loops_b, origin, normal, unit_scale, includ
         if area < 0:
             indices.reverse()
         faces.append(indices)
-    xy, _, triangles, _, _, _ = delaunay_2d_cdt(
+    xy, _, triangles, _, _, covering_faces = delaunay_2d_cdt(
         coords, [], faces, 0, .0001, True)
-    from .geometry_connectors import point_in_polygon_2d
-    polygons = [[tuple(coords[i]) for i in face] for face in faces]
     bm = bmesh.new()
     try:
         verts = [bm.verts.new((p.x, p.y, 0)) for p in xy]
-        for triangle in triangles:
-            center = sum((xy[i] for i in triangle), Vector((0, 0))) / len(triangle)
-            in_a = sum(point_in_polygon_2d(center.x, center.y, poly)
-                       for poly in polygons[:len(loops_a)]) % 2
-            in_b = sum(point_in_polygon_2d(center.x, center.y, poly)
-                       for poly in polygons[len(loops_a):]) % 2
-            if in_a and in_b:
+        for triangle, covering in zip(triangles, covering_faces):
+            count_a = sum(index < len(loops_a) for index in covering)
+            if count_a % 2 and (len(covering) - count_a) % 2:
                 bm.faces.new([verts[i] for i in triangle])
         boundary = [e for e in bm.edges if e.is_boundary]
         from collections import Counter
@@ -468,6 +509,7 @@ def slice_mesh_by_plane(
         # 0.05 mm is a proximity band, not proof of coplanarity. In particular,
         # a 0.03 mm offset above a pedestal must not delete its top surface.
         exact_plane_tol = min(coplanar_tol_bu, plane_precision_tolerance(bm, unit_scale))
+        triangulate_warped_section_faces(bm, source_mesh, side_origin, norm, exact_plane_tol)
 
         # 1. Classificação pré-corte de faces coplanares para eliminar lâminas (B11 / P02 / P03)
         # Identifica se o plano de corte coincide com alguma face planar real do modelo
@@ -525,7 +567,7 @@ def slice_mesh_by_plane(
                 cut_edges = [e for e in cut_edges if e.is_valid and e.is_boundary]
 
         # Se a malha resultante ficou completamente vazia, o plano não cortou o modelo
-        if len(bm.verts) == 0:
+        if not bm.faces:
             bm.free()
             raise NoIntersectionError(
                 localized_format('audit.dynamic.19', v0=side_key)

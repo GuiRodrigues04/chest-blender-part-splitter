@@ -25,8 +25,6 @@ from src.constants import (
     PLANE_GUIDE_NAME,
     PREVIEW_A_NAME,
     PREVIEW_B_NAME,
-    PART_A_SUFFIX,
-    PART_B_SUFFIX,
 )
 from src.geometry_plane import (
     slice_mesh_by_plane,
@@ -340,10 +338,10 @@ def run_tests():
     assert_test(parts_col is not None, "Coleção CHEST_SPLITTER_PARTS existe")
 
 
-    part_a_obj = parts_col.objects.get(f"{cube.name}{PART_A_SUFFIX}")
-    part_b_obj = parts_col.objects.get(f"{cube.name}{PART_B_SUFFIX}")
-    assert_test(part_a_obj is not None, f"Objeto final '{cube.name}{PART_A_SUFFIX}' criado com sucesso")
-    assert_test(part_b_obj is not None, f"Objeto final '{cube.name}{PART_B_SUFFIX}' criado com sucesso")
+    part_a_obj = parts_col.objects.get(settings.last_committed_part_a)
+    part_b_obj = parts_col.objects.get(settings.last_committed_part_b)
+    assert_test(part_a_obj is not None, f"Objeto final '{settings.last_committed_part_a}' criado com sucesso")
+    assert_test(part_b_obj is not None, f"Objeto final '{settings.last_committed_part_b}' criado com sucesso")
     assert_test(part_a_obj.get("chest_splitter_part") == "A", "Metadado de Parte A gravado")
     assert_test(part_b_obj.get("chest_splitter_part") == "B", "Metadado de Parte B gravado")
 

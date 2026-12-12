@@ -431,7 +431,7 @@ def triangulated_source_mesh(mesh):
         else:
             source_values = [tuple(value.uv) for value in source_layer.data]
         if len(source_values) != len(mesh.loops):
-            raise RuntimeError(f'UV layer {source_layer.name!r} has incomplete corner data.')
+            raise LocalizedGeometryError('geometry.incomplete_uv', layer=source_layer.name)
         values = array.array('f', (component
                                    for triangle in triangles
                                    for loop_index in triangle.loops

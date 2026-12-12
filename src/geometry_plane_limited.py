@@ -3,7 +3,8 @@ import bmesh
 from mathutils import Vector
 
 from .geometry_plane import (PlaneSliceError, NoIntersectionError,
-    cap_open_cut_boundaries, reconstruct_boundary_loops, evaluate_bmesh_metrics)
+    cap_open_cut_boundaries, reconstruct_boundary_loops, evaluate_bmesh_metrics,
+    plane_precision_tolerance, triangulate_warped_section_faces)
 
 
 PARTIAL_MESSAGE = ('O corte não separa uma peça: a área limitada cobre apenas parte '
@@ -43,6 +44,8 @@ def _limited_side(source_mesh, matrix_world, origin, normal, region,
         bm.from_mesh(source_mesh)
         bm.transform(matrix_world)
         bm.normal_update()
+        triangulate_warped_section_faces(bm, source_mesh, origin, normal,
+                                         min(tolerance, plane_precision_tolerance(bm, unit_scale)))
         result = bmesh.ops.bisect_plane(bm, geom=list(bm.verts)+list(bm.edges)+list(bm.faces),
                                        plane_co=origin, plane_no=normal,
                                        clear_inner=False, clear_outer=False, dist=1e-7)

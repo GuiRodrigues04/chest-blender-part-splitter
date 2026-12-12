@@ -1,6 +1,6 @@
-# Splitter 0.9.16
+# Splitter 0.9.17
 
-**Versão mais recente:** 0.9.16. Esta versão melhora a escolha automática do corte por contorno e corrige o posicionamento dos encaixes manuais. Veja o [histórico de alterações](CHANGELOG.md).
+**Versão mais recente:** 0.9.17. Esta versão corrige cortes em placas, superfícies torcidas e relevos rasos. Também melhora o posicionamento automático dos encaixes em cápsula. Veja o [histórico de alterações](CHANGELOG.md).
 
 **Candidata para validação.** Consulte o [guia rápido PT/EN](docs/GUIA_RAPIDO_PT_EN.md) e o relatório de validação desta versão antes do lançamento comercial.
 
@@ -11,7 +11,7 @@ Extensão para Blender para dividir modelos 3D em peças para impressão (FDM/SL
 No Blender:
 1. Acesse **Edit > Preferences > Get Extensions** (ou **Add-ons**).
 2. Clique no menu superior direito (ícone de engrenagem ou seta) e selecione **Install from Disk...**
-3. Escolha o arquivo instalável `chest_part_splitter-0.9.16.zip`.
+3. Escolha o arquivo instalável `chest_part_splitter-0.9.17.zip`.
 4. O painel estará disponível na Sidebar da Viewport 3D (pressione tecla `N` > aba **Splitter**).
 
 ## Modos de Corte

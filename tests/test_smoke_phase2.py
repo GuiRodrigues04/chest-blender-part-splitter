@@ -21,8 +21,6 @@ from src.constants import (
     COLLECTION_GUIDES_NAME,
     COLLECTION_PREVIEWS_NAME,
     COLLECTION_PARTS_NAME,
-    PART_A_SUFFIX,
-    PART_B_SUFFIX,
     CLEARANCE_PRESETS,
 )
 from src.geometry_connectors import (
@@ -274,8 +272,8 @@ def run_tests():
 
     parts_col = next((c for c in bpy.context.scene.collection.children_recursive if c.name == COLLECTION_PARTS_NAME), None)
     assert_test(parts_col is not None, "Coleção de partes finais existe")
-    obj_final_a = parts_col.objects.get(f"{cube.name}{PART_A_SUFFIX}")
-    obj_final_b = parts_col.objects.get(f"{cube.name}{PART_B_SUFFIX}")
+    obj_final_a = parts_col.objects.get(settings.last_committed_part_a)
+    obj_final_b = parts_col.objects.get(settings.last_committed_part_b)
     assert_test(obj_final_a is not None and obj_final_b is not None, "Objetos finais A e B criados com encaixes")
 
     # -------------------------------------------------------------

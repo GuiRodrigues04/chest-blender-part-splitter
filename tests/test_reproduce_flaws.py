@@ -1,30 +1,17 @@
-"""Script de teste para reprodução dos defeitos diagnosticados nas Etapas 1 e 2.
+"""Verify the extracted relief in world coordinates for both loop orders."""
 
-Testa:
-1. Caso L1: Saliência com volume em malha única contínua.
-   - Verifica se a interface retornada é a base da saliência (24x18) ou se confunde com o corte global.
-   - Verifica se o objeto resultante em mundo mantém o alinhamento com o objeto alvo posicionado fora da origem.
-2. Caso L3: Inversão da ordem dos vértices do loop.
-   - Verifica se a normal da interface e a direção de corte dependem da ordem das arestas.
-3. Caso G1: Objeto com translação, rotação e escala não uniforme.
-   - Verifica se as malhas resultantes e coordenadas de interface ficam desalinhadas.
-4. Caso G2: Escalas de cena diferentes (scale_length = 1.0 vs 0.001).
-   - Verifica se desvios e tolerâncias ignoram a escala da cena.
-"""
-
+import math
 import sys
 import os
 import bpy
 import bmesh
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Euler
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
-import src
-from src.geometry_loop import capture_edge_loop, slice_mesh_by_loop
-from src.geometry_plane import slice_mesh_by_plane
+from src.geometry_loop import slice_mesh_by_loop
 
 
 def create_protrusion_fixture(name="ProtrusionModel", loc=(10, 20, 30), rot=(0, 0, 0), scale=(1, 1, 1)):
@@ -50,8 +37,8 @@ def create_protrusion_fixture(name="ProtrusionModel", loc=(10, 20, 30), rot=(0, 
     
     # Subdivide a face superior para criar a base da saliência 24x18 em Z=20
     # Inset face top
-    inset_res = bmesh.ops.inset_individual(bm, faces=[top_face], thickness=0.0, depth=0.0)
-    protrusion_base_face = inset_res["faces"][0]
+    bmesh.ops.inset_individual(bm, faces=[top_face], thickness=18.0, depth=0.0)
+    protrusion_base_face = top_face
     
     # Ajusta os 4 vértices para formar o retângulo 24x18 (X [-12, 12], Y [-9, 9], Z=20)
     for v in protrusion_base_face.verts:
@@ -64,7 +51,9 @@ def create_protrusion_fixture(name="ProtrusionModel", loc=(10, 20, 30), rot=(0, 
     # Extrude para criar a saliência com altura 15 mm (Z de 20 a 35) e paredes inclinadas
     ext_res = bmesh.ops.extrude_face_region(bm, geom=[protrusion_base_face])
     ext_verts = [v for v in ext_res["geom"] if isinstance(v, bmesh.types.BMVert)]
-    ext_faces = [f for f in ext_res["geom"] if isinstance(f, bmesh.types.BMFace)]
+    # The original face is internal after the extrusion.
+    if protrusion_base_face.is_valid and all(len(e.link_faces) == 3 for e in protrusion_base_face.edges):
+        bmesh.ops.delete(bm, geom=[protrusion_base_face], context='FACES_ONLY')
     
     # Eleva os vértices extrudados para Z=35 e inclina as paredes (contrai para 20x14)
     for v in ext_verts:
@@ -116,54 +105,30 @@ def test_reproduce():
     for e in loop_edges:
         loop_verts.add(e.verts[0].index)
         loop_verts.add(e.verts[1].index)
-    loop_vert_indices = list(loop_verts)
+    assert len(loop_verts) == 4 and all(e.is_manifold for e in bm.edges)
+    loop_vert_indices = sorted(loop_verts, key=lambda i: math.atan2(bm.verts[i].co.y, bm.verts[i].co.x))
     
     # Achar face-semente da saliência (Z > 20)
     seed_face = [f for f in bm.faces if f.calc_center_median().z > 30.0][0]
     seed_face_index = seed_face.index
     bm.free()
     
-    # Teste do slice_mesh_by_loop atual
-    print("\n[2] Executando slice_mesh_by_loop atual:")
-    bm_a, bm_b = slice_mesh_by_loop(obj, obj.name, loop_vert_indices, seed_face_index, bpy.context.scene)
-    
-    # Verificar coordenadas de bm_a:
-    bm_a.verts.ensure_lookup_table()
-    xs = [v.co.x for v in bm_a.verts]
-    ys = [v.co.y for v in bm_a.verts]
-    zs = [v.co.z for v in bm_a.verts]
-    center_local = Vector((sum(xs)/len(xs), sum(ys)/len(ys), sum(zs)/len(zs)))
-    print(f"    Centro da Parte A resultante: {center_local}")
-    print(f"    Esperado em World Space com obj.location=(50, 100, 20): centro X ~ 50, Y ~ 100, Z ~ 47.5")
-    
-    if center_local.x < 30.0:
-        print("    --> DEFEITO REPRODUZIDO: bm_a está em coordenadas locais (X~0, Y~0), ignorando matrix_world!")
-    
-    # Teste de orientação dependente da ordem das arestas (L3)
-    coords_forward = [Vector((12, 9, 20)), Vector((-12, 9, 20)), Vector((-12, -9, 20)), Vector((12, -9, 20))]
-    coords_reversed = list(reversed(coords_forward))
-    
-    def calc_newell(coords):
-        n = Vector((0.0, 0.0, 0.0))
-        for i in range(len(coords)):
-            v1 = coords[i]
-            v2 = coords[(i+1) % len(coords)]
-            n.x += (v1.y - v2.y) * (v1.z + v2.z)
-            n.y += (v1.z - v2.z) * (v1.x + v2.x)
-            n.z += (v1.x - v2.x) * (v1.y + v2.y)
-        return n.normalized()
-        
-    n1 = calc_newell(coords_forward)
-    n2 = calc_newell(coords_reversed)
-    print(f"\n[3] Inversão de ordem do loop:")
-    print(f"    Normal com ordem 1: {n1}")
-    print(f"    Normal com ordem invertida: {n2}")
-    if n1.dot(n2) < 0:
-        print("    --> DEFEITO REPRODUZIDO: A normal e direção do pino invertem 180° apenas pela ordem de seleção do loop!")
-
-    bm_a.free()
-    bm_b.free()
-    print("\nReprodução concluída com sucesso.")
+    previous = None
+    bpy.context.scene.unit_settings.scale_length = .001
+    for order in (loop_vert_indices, loop_vert_indices[::-1]):
+        result = slice_mesh_by_loop(obj, obj.name, order, seed_face_index, bpy.context.scene)
+        try:
+            points = [v.co for v in result.bm_a.verts]
+            center = sum(points, Vector()) / len(points)
+            assert (center - Vector((50, 100, 47.5))).length < .001, center
+            assert all(e.is_manifold for part in result for e in part.edges)
+            normal = result.interface.normal_a_to_b_world
+            if previous is not None:
+                assert normal.dot(previous) > .999
+            previous = normal.copy()
+        finally:
+            result.bm_a.free()
+            result.bm_b.free()
 
 if __name__ == "__main__":
     test_reproduce()

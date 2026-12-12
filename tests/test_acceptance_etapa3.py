@@ -269,7 +269,7 @@ def test_c1():
         cancelled = True
     assert_test(cancelled, "Preview cancelado devido à interface estreita.")
     assert_test(settings.session_status == 'PREVIEW_INVALID', "Status definido como PREVIEW_INVALID.")
-    assert_test("Falta de espaço" in settings.last_status, f"Mensagem explicativa clara: {settings.last_status}")
+    assert_test(any(msg in settings.get_localized_status() for msg in ("Falta de espaço", "Not enough space")), f"Mensagem explicativa clara: {settings.last_status}")
 
 
 def test_c2():
@@ -529,10 +529,16 @@ def test_e2():
     settings.solid_cutter_object = cutter
     settings.connector_enabled = True  # Ativado intencionalmente
 
-    res = bpy.ops.chest.splitter_generate_preview()
-    assert_test(res == {'FINISHED'}, "Preview SOLID executou com sucesso mesmo com connector_enabled.")
-    assert_test(settings.session_status == 'PREVIEW_VALID', "session_status é PREVIEW_VALID.")
-    assert_test("não são suportados no modo Cortador Sólido" not in settings.last_status or "sucesso" in settings.last_status, "Mensagem de status coerente.")
+    try:
+        res = bpy.ops.chest.splitter_generate_preview()
+    except RuntimeError as error:
+        assert_test("only splits" in str(error) or "apenas a divisão" in str(error), str(error))
+    else:
+        assert_test(res == {'CANCELLED'}, "Cortador sólido deve recusar encaixes.")
+    assert_test(settings.session_status == 'PREVIEW_INVALID', "Prévia inválida com encaixes.")
+    settings.connector_enabled = False
+    assert_test(bpy.ops.chest.splitter_generate_preview() == {'FINISHED'}, "Corte sólido sem encaixes.")
+    assert_test(settings.session_status == 'PREVIEW_VALID', "Prévia válida sem encaixes.")
 
 
 def test_e3():

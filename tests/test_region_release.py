@@ -169,7 +169,7 @@ class RegionRelease(unittest.TestCase):
   if not CAT.exists():self.skipTest('Private cat fixture unavailable')
   digest=hashlib.sha256(CAT.read_bytes()).hexdigest();bpy.ops.wm.open_mainfile(filepath=str(CAT),use_scripts=False)
   if bpy.context.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
-  o=bpy.data.objects.get('Gato Cinza Retopology');part=bpy.data.objects.get('Gato Cinza Retopology__A')
+  o=bpy.data.objects.get('Gato Cinza Retopology');part=bpy.data.objects.get(os.environ.get('SPLITTER_CAT_PAW','Gato Cinza Retopology__A'))
   if o is None or part is None:self.skipTest('Private cat paw reference objects unavailable')
   tree=mesh_tree(part.data,part.matrix_world)
   positive=[]

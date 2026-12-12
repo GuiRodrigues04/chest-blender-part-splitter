@@ -106,6 +106,7 @@ class CutterProblems(unittest.TestCase):
         self.assertEqual(c.mode,'OBJECT')
     def test_cutter_buttons_use_cutter_subject_and_three_modes(self):
         bm=bmesh.new();bmesh.ops.create_cube(bm,size=.03);self.cutter(bm);ops=[]
+        self.s.show_cut_details=True
         class Layout:
             def row(self,*a,**k):return self
             box=column=split=grid_flow=row

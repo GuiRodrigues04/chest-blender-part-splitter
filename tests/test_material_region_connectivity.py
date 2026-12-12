@@ -1,6 +1,7 @@
 """Coincidence grouping may merge topological islands, never fragment them."""
 import sys,unittest
 from pathlib import Path
+import os
 import bpy,bmesh
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import src
@@ -21,7 +22,7 @@ class RegionConnectivity(unittest.TestCase):
    self.assertEqual(get_material_regions(bm,0),[[0,1],[2]])
   finally:bm.free()
  def test_qr_real_regions_do_not_fragment_and_source_issues_remain_visible(self):
-  filename=Path(r'C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_QR_Inclinada_Chest_Inteira.blend')
+  filename=Path(os.environ.get("SPLITTER_QR_FIXTURE", r'C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_QR_Inclinada_Chest_Inteira.blend'))
   if not filename.exists():
    filename=Path(r'C:\Users\guiro\OneDrive\Desktop\Modelos 3D e testes extensao\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_QR_Inclinada_Chest_Inteira.blend')
   if not filename.exists():self.skipTest('Private QR fixture missing')

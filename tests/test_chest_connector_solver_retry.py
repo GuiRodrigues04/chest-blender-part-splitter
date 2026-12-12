@@ -1,5 +1,6 @@
 """Actual Chest regression: retry an invalid EXACT connector result safely."""
 from pathlib import Path
+import os
 import sys
 import unittest
 
@@ -14,9 +15,10 @@ from src.diagnostic import validate_bmesh_mesh_geometry
 from src.geometry_material import get_material_regions
 from src.operators import get_current_session_parts, verify_preview_current
 
-CHEST_BLEND = Path(
+CHEST_BLEND = Path(os.environ.get(
+    "SPLITTER_CHEST_MATERIAL_FIXTURE",
     r"C:\Users\guiro\OneDrive\Desktop\Placas - Modelos 3D\Modelos_Chest\Modelos Versão 1 - Placas Inteiras\Blender\Placa_Chest_Inteira.blend"
-)
+))
 
 
 class ChestConnectorSolverRetry(unittest.TestCase):

@@ -355,7 +355,7 @@ class TestAcceptance0810Suite(unittest.TestCase):
         # Valida que APENAS uma peça (a extraída) está selecionada
         selected_names = [o.name for o in bpy.context.selected_objects]
         self.assertEqual(len(selected_names), 1, f"Esperado exatamente 1 objeto selecionado após commit, obtido {selected_names}")
-        self.assertIn(selected_names[0], ("TargetCommit__A", "TargetCommit__B"))
+        self.assertIn(selected_names[0], (self.settings.last_committed_part_a, self.settings.last_committed_part_b))
 
         # Valida mensagem de aviso sobre proportional editing
         self.assertIn("Proportional Editing", self.settings.last_status)

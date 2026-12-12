@@ -20,8 +20,6 @@ from src.constants import (
     COLLECTION_GUIDES_NAME,
     COLLECTION_PREVIEWS_NAME,
     COLLECTION_PARTS_NAME,
-    PART_A_SUFFIX,
-    PART_B_SUFFIX,
     SOLID_CUTTER_NAME,
 )
 from src.geometry_solid import (
@@ -274,8 +272,8 @@ def run_tests():
 
     parts_col = next((c for c in bpy.context.scene.collection.children_recursive if c.name == COLLECTION_PARTS_NAME), None)
     assert_test(parts_col is not None, "Coleção CHEST_SPLITTER_PARTS existe")
-    final_a = parts_col.objects.get(f"{cube.name}{PART_A_SUFFIX}")
-    final_b = parts_col.objects.get(f"{cube.name}{PART_B_SUFFIX}")
+    final_a = parts_col.objects.get(settings.last_committed_part_a)
+    final_b = parts_col.objects.get(settings.last_committed_part_b)
     assert_test(final_a is not None and final_b is not None, "Peças finais criadas com sucesso")
 
     # Cortador na coleção de guias deve ter sido ocultado

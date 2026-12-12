@@ -508,7 +508,7 @@ class TestPosTestes087(unittest.TestCase):
                 unit_scale=1000.0,
                 interface=iface_small,
             )
-        self.assertIn("Falta de espaço", str(ctx.exception))
+        self.assertRegex(str(ctx.exception), r"Falta de espaço|Not enough space")
 
     def test_r13_connector_inherits_yellow_material(self):
         """R13: Pinos gerados na peça amarela herdam material amarelo; peça branca gera pinos brancos."""

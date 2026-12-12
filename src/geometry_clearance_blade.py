@@ -149,6 +149,28 @@ def measure_gap(a,b,reference,requested,scale,source_object=None,apply_to='PART'
     ref_tree=_tree(_triangles(reference))
     marker=reference.faces.layers.int.get('splitter_contact_surface')
     boundary=[e for e in reference.edges if sum(bool(f[marker]) for f in e.link_faces)==1]
+    fractions={'PART':(1.,0.),'CAVITY':(0.,1.),'BOTH':(.5,.5)}
+    if apply_to not in fractions:
+        raise LocalizedGeometryError('geometry.clearance_unresolved')
+    epsilon=.0001/scale
+    tolerance=max(.005,.05*requested)
+    source_contains=None
+
+    def opposing_ray(point, normal, side):
+        direction = normal if side else -normal
+        return trees[side].ray_cast(point-direction*epsilon, direction)
+
+    def offset_leaves_source(point, normal, side):
+        nonlocal source_contains
+        fraction = fractions[apply_to][side]
+        if source_object is None or not fraction:
+            return False
+        if source_contains is None:
+            from .geometry_region import Containment, mesh_tree
+            source_contains=Containment(mesh_tree(source_object.data, source_object.matrix_world), epsilon)
+        direction = normal if side else -normal
+        return not source_contains(point+direction*(requested*fraction/scale))
+
     def boundary_distance(p):
         values=[]
         for edge in boundary:
@@ -156,46 +178,40 @@ def measure_gap(a,b,reference,requested,scale,source_object=None,apply_to='PART'
             t=max(0.,min(1.,(p-x).dot(d)/d.length_squared))
             values.append((p-(x+d*t)).length)
         return min(values,default=0.)
-    for source,tree in ((triangles[0],trees[1]),(triangles[1],trees[0])):
+    for side, source in enumerate(triangles):
+        opposite = 1-side
         for p in _samples(source):
-            value=tree.find_nearest(p)[3]*scale;distances.append(value)
-            if boundary_distance(ref_tree.find_nearest(p)[0])*scale>.001:
-                interior.append(value)
-    normal_distances=[];misses=0;unexplained_misses=0;waived_exterior_misses=0;epsilon=.0001/scale
-    if apply_to not in {'PART','CAVITY','BOTH'}:
-        raise LocalizedGeometryError('geometry.clearance_unresolved')
-    source_contains=None
-    moved={'PART':(True,False),'CAVITY':(False,True),'BOTH':(True,True)}[apply_to]
+            value=trees[opposite].find_nearest(p)[3]*scale
+            distances.append(value)
+            point, normal, _, _ = ref_tree.find_nearest(p)
+            if boundary_distance(point)*scale<=.001:
+                continue
+            # A shallow taper can lose several millimetres of footprint.
+            # A long nearest distance there is lateral to the opposing rim.
+            if (value>requested+tolerance and opposing_ray(point,normal,opposite)[0] is None
+                    and offset_leaves_source(point,normal,opposite)):
+                continue
+            interior.append(value)
+    normal_distances=[];misses=0;unexplained_misses=0;waived_exterior_misses=0
     for tri in _triangles(reference):
         normal=(tri[1]-tri[0]).cross(tri[2]-tri[0]).normalized()
         for p in _samples([tri]):
-            hit_a=trees[0].ray_cast(p+normal*epsilon,-normal)
-            hit_b=trees[1].ray_cast(p-normal*epsilon,normal)
+            hit_a=opposing_ray(p,normal,0)
+            hit_b=opposing_ray(p,normal,1)
             if hit_a[0] is None or hit_b[0] is None:
                 misses+=1
                 # At a tapered exterior rim, the requested offset can leave
                 # the original solid. Waive only that side's missed ray, and
                 # only when containment proves the expected offset endpoint
                 # lies outside the unchanged source mesh.
-                missing=[]
-                if hit_a[0] is None:
-                    missing.append((0,p-normal*(requested*(.5 if apply_to=='BOTH' else 1.)/scale)))
-                if hit_b[0] is None:
-                    missing.append((1,p+normal*(requested*(.5 if apply_to=='BOTH' else 1.)/scale)))
-                if source_object is None:
-                    unexplained_misses+=1
-                    continue
-                if source_contains is None:
-                    from .geometry_region import Containment, mesh_tree
-                    source_contains=Containment(mesh_tree(source_object.data,source_object.matrix_world),epsilon)
-                if any(not moved[side] or source_contains(point) for side,point in missing):
+                missing=[side for side, hit in enumerate((hit_a,hit_b)) if hit[0] is None]
+                if any(not offset_leaves_source(p,normal,side) for side in missing):
                     unexplained_misses+=1
                     continue
                 else:
                     waived_exterior_misses+=len(missing)
                 continue
             normal_distances.append((hit_a[3]+hit_b[3]-2*epsilon)*scale)
-    tolerance=max(.005,.05*requested)
     import os
     if os.environ.get('SPLITTER_BLADE_DEBUG'):
         print('BLADE_MEASURE', requested, (min(distances), max(distances)),
